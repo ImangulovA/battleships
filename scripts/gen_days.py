@@ -503,7 +503,7 @@ FLAT_10_FROM = 3
 # part-typed givens; the rule-based win check accepts any valid completion, so
 # their (now-visible) non-uniqueness is harmless. Days 6+ are regenerated to be
 # uniquely solvable WITHOUT orientation.
-PRESERVE = {-1, 0, 1, 2, 3, 4, 5}
+PRESERVE = set(range(-1, 76))  # every day already published (through day 75 = 2026-09-16)
 
 
 def size_for(idx):
@@ -536,7 +536,7 @@ def load_existing(out):
 
     if not os.path.exists(out):
         return {}
-    txt = open(out).read()
+    txt = open(out, encoding="utf-8").read()
     existing = {}
     for m in re.finditer(r'"(-?\d+)":\s*(\{[^{}]*\})', txt):
         existing[int(m.group(1))] = m.group(2)
@@ -580,7 +580,7 @@ def main():
     lines.append("export function dayIndexes() { return Object.keys(DAYS).map(Number); }")
     lines.append("export function loadDay(idx) { return DAYS[idx] ?? null; }")
     lines.append("")
-    with open(out, "w") as f:
+    with open(out, "w", encoding="utf-8", newline=chr(10)) as f:
         f.write("\n".join(lines))
     print(f"\nwrote {out}  ({len(entries)} days)")
 

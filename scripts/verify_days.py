@@ -16,7 +16,7 @@ from gen_days import Solver, logic_solve, part_type, DIRS, DELTA, DIAG, SHIP, WA
 def load_days():
     here = os.path.dirname(os.path.abspath(__file__))
     path = os.path.normpath(os.path.join(here, "..", "app", "src", "lib", "game", "data", "days.js"))
-    txt = open(path).read()
+    txt = open(path, encoding="utf-8").read()
     body = txt.split("export const DAYS = ", 1)[1]
     body = body.split("\n};", 1)[0] + "\n}"
     body = re.sub(r"([{,])(\w+):", r'\1"\2":', body)  # quote bare keys
