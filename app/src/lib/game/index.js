@@ -30,6 +30,7 @@ export const GAME = {
 
   component: GameComponent,
 
+  lang: 'en', // AccountButton text
   dayIndexes: dataDayIndexes,
   loadDay: dataLoadDay,
 
