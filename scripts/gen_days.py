@@ -370,16 +370,29 @@ class Solver:
 # --------------------------------------------------------------------------- #
 # Build one puzzle of a given size + fleet, solvable by LOGIC ALONE.          #
 # --------------------------------------------------------------------------- #
-def _solve_one(R, C, fleet, seed):
+def no_empty_edges(row_clues, col_clues):
+    """True if the border rows/columns (first + last) each hold a ship cell.
+    Inner empty lines are allowed: forbidding them too forced ~50% more hints."""
+    return min(row_clues[0], row_clues[-1], col_clues[0], col_clues[-1]) > 0
+
+
+def _solve_one(R, C, fleet, seed, full=False):
     """One placement attempt. Returns (row_clues, col_clues, given_cells, target)
-    for a unique, no-guess puzzle, or None if this placement did not work out."""
+    for a unique, no-guess puzzle, or None if this placement did not work out.
+    full=True: re-roll the (cheap) placement until no BORDER row/column is empty,
+    and prune redundant hints afterwards (harder puzzles)."""
     rng = random.Random(seed)
-    got = place_fleet(R, C, fleet, rng)
-    if not got:
+    for _try in range(5000 if full else 1):
+        got = place_fleet(R, C, fleet, rng)
+        if not got:
+            continue
+        grid, _ships = got
+        row_clues = [sum(grid[r][c] == SHIP for c in range(C)) for r in range(R)]
+        col_clues = [sum(grid[r][c] == SHIP for r in range(R)) for c in range(C)]
+        if not full or no_empty_edges(row_clues, col_clues):
+            break
+    else:
         return None
-    grid, _ships = got
-    row_clues = [sum(grid[r][c] == SHIP for c in range(C)) for r in range(R)]
-    col_clues = [sum(grid[r][c] == SHIP for r in range(R)) for c in range(C)]
 
     # NO-GUESS construction: reveal grid cells in row-major order until the logic
     # solver fully determines the board. Every revealed fact is true, so the true
@@ -419,6 +432,15 @@ def _solve_one(R, C, fleet, seed):
     if not ok:
         return None
 
+    # HINT PRUNING: the row-major reveal over-gives. Try dropping each hint (last
+    # revealed first); keep it dropped if logic alone still solves the board.
+    if full:
+        for g in list(reversed(given_cells)):
+            trial = [x for x in given_cells if x != g]
+            st, ls2 = logic_solve(R, C, row_clues, col_clues, fleet, trial)
+            if st == "solved" and ls2.ship_set() == target:
+                given_cells = trial
+
     # Independent uniqueness cross-check via backtracking search.
     solver = Solver(R, C, row_clues, col_clues, fleet, given_cells)
     sols = solver.solve(limit=2)
@@ -429,13 +451,13 @@ def _solve_one(R, C, fleet, seed):
     return row_clues, col_clues, given_cells, target
 
 
-def build_puzzle(R, C, fleet, seed, tier):
+def build_puzzle(R, C, fleet, seed, tier, full=False):
     """Try many placements (seeded, reproducibly) and keep the CLEANEST one:
     fewest givens, but never a fully-given (trivial) board."""
     ncells = R * C
     best = None  # (given_count, row_clues, col_clues, given_cells, target)
-    for attempt in range(160):
-        res = _solve_one(R, C, fleet, seed * 1000 + attempt)
+    for attempt in range(600 if full else 160):
+        res = _solve_one(R, C, fleet, seed * 1000 + attempt, full=full)
         if res is None:
             continue
         row_clues, col_clues, given_cells, target = res
@@ -446,7 +468,7 @@ def build_puzzle(R, C, fleet, seed, tier):
         if best is None or g < best[0]:
             best = (g, row_clues, col_clues, given_cells, target)
         # A handful of hints is the sweet spot; stop early once we find one.
-        if best[0] <= max(1, ncells // 12):
+        if best[0] <= (max(1, ncells // 25) if full else max(1, ncells // 12)):
             break
     if best is None:
         raise RuntimeError(f"could not build a unique {R}x{C} battleships puzzle at seed {seed}")
@@ -503,7 +525,11 @@ FLAT_10_FROM = 3
 # part-typed givens; the rule-based win check accepts any valid completion, so
 # their (now-visible) non-uniqueness is harmless. Days 6+ are regenerated to be
 # uniquely solvable WITHOUT orientation.
-PRESERVE = set(range(-1, 76))  # every day already published (through day 75 = 2026-09-16)
+PRESERVE = set(range(-1, 155))  # every day already published (through day 154 = 2026-12-04)
+
+# From day 155 (2026-12-05) on: no empty BORDER row/column (it made the board
+# feel smaller), plus hint pruning + a wider search for low-hint placements.
+NO_EMPTY_FROM = 155
 
 
 def size_for(idx):
@@ -559,7 +585,7 @@ def main():
         size = size_for(idx)
         tier = SIZE_TIER[size]
         fleet = FLEET_BY_SIZE[size]
-        blob = build_puzzle(size, size, fleet, seed=1000 + idx, tier=tier)
+        blob = build_puzzle(size, size, fleet, seed=1000 + idx, tier=tier, full=idx >= NO_EMPTY_FROM)
         entries.append((idx, js_day(blob)))
         wd = (ANCHOR + datetime.timedelta(days=idx)).strftime("%a")
         print(

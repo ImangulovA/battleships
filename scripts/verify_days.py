@@ -24,6 +24,10 @@ def load_days():
     return json.loads(body)
 
 
+# From this day on no border row/column may be empty; see gen_days.py.
+NO_EMPTY_FROM = 155
+
+
 def main():
     days = load_days()
     bad = 0
@@ -93,13 +97,16 @@ def main():
         lstatus, ls = logic_solve(R, C, d["rowClues"], d["colClues"], fleet, givens)
         noguess = lstatus == "solved" and ls.ship_set() == ships
 
-        good = clue_ok and touch_ok and fleet_ok and given_ok and n == 1 and match and noguess
+        # No empty BORDER row/column (clue 0) from NO_EMPTY_FROM on.
+        rcl, ccl = d["rowClues"], d["colClues"]
+        full_ok = int(key) < NO_EMPTY_FROM or min(rcl[0], rcl[-1], ccl[0], ccl[-1]) > 0
+        good = clue_ok and touch_ok and fleet_ok and given_ok and n == 1 and match and noguess and full_ok
         if not good:
             bad += 1
         print(
             f"day {int(key):>3} {d['tier']:<8} {R}x{C} fleet={fleet}  sols={n} "
             f"match={match} clue={clue_ok} touch={touch_ok} fleet_ok={fleet_ok} "
-            f"givens={given_ok} noguess={noguess}  -> {'OK' if good else 'FAIL'}"
+            f"givens={given_ok} noguess={noguess} noempty={full_ok}  -> {'OK' if good else 'FAIL'}"
         )
     print(f"\n{'ALL OK' if bad == 0 else str(bad) + ' FAILED'}")
     sys.exit(1 if bad else 0)
