@@ -42,6 +42,11 @@ export const GAME = {
     return Math.max(0, 50 - pen);
   },
 
+  // Results table (platform/results.js; RANK 'battleships' in games-accounts: higher score, then less time).
+  scoreLabel: 'Score',
+  // Hints used (0 when solved clean).
+  resultCols: (result) => ({ Hints: (result?.hintsUsed || []).length }),
+
   // Spoiler-free share line.
   shareLine(result, dayIdx, url) {
     const t = result?.ms != null ? fmtTime(result.ms) : '';
